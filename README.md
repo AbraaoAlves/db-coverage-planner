@@ -13,7 +13,7 @@ Where should a workload live across a set of data center metros, judged by how m
 - **Market reach.** Pick a radius (25–300 mi). The panel shows how many people live within it of the nearest selected metro, the share of the US population, and the round-trip time (RTT) that radius implies.
 - **Site selection.** Tick metros one at a time, or select all 26 US metros at once. London is listed too, but the population data covers the US only.
 - **Primary and DR placement.** Load a sample customer (12 offices with headcounts). The app recommends a primary metro and a DR metro and lists each office's RTT to both.
-- **Offices on the map.** Click the map to add an office; click an office to remove it. The recommendation updates at once.
+- **Offices on the map.** Click the map to add an office; click an office to remove it; hover an office to see its RTT to the primary and DR sites. The recommendation updates at once.
 
 ## Run it
 
