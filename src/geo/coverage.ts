@@ -3,7 +3,7 @@ import type { Tracts } from './tracts'
 
 type LatLon = { lat: number; lon: number }
 
-type Coverage = {
+export type Coverage = {
   /** Distance from each tract centroid to its nearest selected site; Infinity when none is selected. */
   nearestKm: Float32Array
   /** nearestKm in ascending order. */
