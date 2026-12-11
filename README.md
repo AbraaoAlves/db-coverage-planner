@@ -41,12 +41,50 @@ bun server/coverage-api.ts       # http://localhost:3000/api/coverage?sites=dall
 - **A quality gate.** [fallow](https://www.npmjs.com/package/fallow) fails the build on dead code, unused dependencies and exports, duplication and complexity. It also enforces module boundaries: `src/geo` imports nothing from `src/web`, and `features/` imports nothing from `src/`.
 - **CI runs `check` and `bdd` before every deploy.** The scenarios run against the production build under the Pages subpath.
 
+## The data file: `tracts.bin`
+
+[`public/data/tracts.bin`](public/data/tracts.bin) holds one point per 2020 Census tract: the tract's centre of population and its population. `bun run data` builds it from the Census text file ([`scripts/build-tracts.ts`](scripts/build-tracts.ts)): it downloads the file, checks its sha256, keeps the 50 states and DC, and writes the binary. [`public/data/manifest.json`](public/data/manifest.json) records the source URL, the checksum, the row count (84,414) and the total population (331,449,281).
+
+### Format
+
+All values are little-endian. A 16-byte header is followed by three columns, each holding one 4-byte value per tract. For n = 84,414 tracts:
+
+| Bytes | Type | Content |
+| --- | --- | --- |
+| 0–3 | uint32 | Magic number `0x54435254`, the ASCII bytes "TRCT" |
+| 4–7 | uint32 | Format version, `1` |
+| 8–11 | uint32 | Row count n |
+| 12–15 | — | Reserved; keeps the columns 4-byte aligned |
+| 16 … 16 + 4n − 1 | float32 × n | Longitude of each tract, in degrees |
+| 16 + 4n … 16 + 8n − 1 | float32 × n | Latitude of each tract, in degrees |
+| 16 + 8n … 16 + 12n − 1 | uint32 × n | Population of each tract |
+
+Row i is `lon[i]`, `lat[i]`, `pop[i]`. The file is exactly 16 + 12n bytes, here 1,012,984. Float32 keeps the coordinates to within about a metre, which does not change any covered population: the independent oracle got the same totals from float64 and from float32 coordinates.
+
+The format is columnar because a column can be used in place as a typed array. [`decodeTracts`](src/geo/tracts.ts) checks the magic number, the version and the exact length, then returns three views over the same buffer, with no copying and no parsing:
+
+```ts
+import { decodeTracts } from './src/geo/tracts'
+
+const { lon, lat, pop } = decodeTracts(await (await fetch(url)).arrayBuffer())
+// lon, lat: Float32Array(84414); pop: Uint32Array(84414)
+```
+
+### How the app uses it
+
+1. **Load once, in the worker.** The page sends the file's URL to [`coverage.worker.ts`](src/web/coverage.worker.ts), which fetches it and decodes it with `decodeTracts`. The decoded columns stay in the worker.
+2. **Positions to the map, once.** The worker interleaves the two coordinate columns into `[lon, lat, lon, lat, …]` and transfers that buffer to the main thread, without copying it. deck.gl draws every tract from it as a grey dot.
+3. **A pass per selection.** When the selected metros change, [`buildCoverage`](src/geo/coverage.ts) computes each tract's distance to its nearest selected metro (`nearestKm`). It then sorts those distances (`sortedKm`) and builds a running population total in that order (`cumPop`). The worker transfers all three arrays back.
+4. **The slider costs nothing.** `populationWithin(coverage, radiusKm)` is a binary search over `sortedKm` that reads the answer from `cumPop`, an O(log n) step on the main thread with no worker round trip. On the map, `nearestKm` feeds deck.gl's `DataFilterExtension`, so the GPU shows the tracts within the radius. Moving the slider only changes the filter range.
+
+The [backend parity spike](#backend-parity-spike) reads the same file with the same `decodeTracts` to seed PostGIS, so both sides start from identical data.
+
 ## Decisions and trade-offs
 
 | Decision | Reason |
 | --- | --- |
 | Static site with a Web Worker, no server | Nothing to run or pay for. The worker decodes the data and does the O(tracts × sites) pass. Moving the radius slider is then an O(log n) binary search on the main thread, over sorted distances and their cumulative population. |
-| Binary data, not JSON | `tracts.bin` is 1,012,984 B: a 16-byte header, then 84,414 rows of 12 B (Float32 longitude, Float32 latitude, Uint32 population), stored as columns. The browser uses it as typed arrays with no parsing. Measured alternative: the same rows, decoded with `src/geo/tracts.ts` and passed to `JSON.stringify` as an array of `[lon,lat,pop]` rounded to the source's 6 decimals, take 2,361,977 B. With `gzip -9`, the binary is 698,274 B and the JSON 918,855 B. |
+| Binary data, not JSON | `tracts.bin` is 1,012,984 B: a 16-byte header, then 84,414 rows of 12 B (Float32 longitude, Float32 latitude, Uint32 population), stored as columns ([format](#format)). The browser uses it as typed arrays with no parsing. Measured alternative: the same rows, decoded with `src/geo/tracts.ts` and passed to `JSON.stringify` as an array of `[lon,lat,pop]` rounded to the source's 6 decimals, take 2,361,977 B. With `gzip -9`, the binary is 698,274 B and the JSON 918,855 B. |
 | Filtering on the GPU | deck.gl's `DataFilterExtension` gets each tract's distance to its nearest selected metro. Moving the slider changes one uniform; no JavaScript runs per point. |
 | Metro centroids, not facility addresses | The tool reasons about markets, not buildings. So facility-level coverage is higher than shown, and the app says so next to the number. |
 | Latency formula: `RTT_ms ≈ 2 × km × 1.5 / 200` | Two assumptions, not measurements: light in fibre travels about 200 km/ms (refractive index ≈ 1.47), and fibre routes run about 1.3–1.5 times the great-circle distance (1.5 is used). The result is about 1.5 ms per 100 km of straight line. It excludes equipment, queuing and the last mile. |
