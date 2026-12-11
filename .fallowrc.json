@@ -1,0 +1,20 @@
+{
+  "entry": [
+    "src/web/main.tsx",
+    "src/web/coverage.worker.ts",
+    "scripts/*.ts",
+    "features/steps/*.ts"
+  ],
+  "ignorePatterns": ["public/data/**", ".features-gen/**"],
+  "boundaries": {
+    "zones": [
+      { "name": "geo", "patterns": ["src/geo/**"] },
+      { "name": "web", "patterns": ["src/web/**"] },
+      { "name": "features", "patterns": ["features/**"] }
+    ],
+    "rules": [
+      { "from": "geo", "allow": [] },
+      { "from": "features", "allow": [] }
+    ]
+  }
+}
