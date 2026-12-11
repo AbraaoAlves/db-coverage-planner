@@ -22,6 +22,7 @@ const PRIMARY_LINK: LinkStyle = { color: [200, 50, 30], extensions: [] }
 const DR_LINK: LinkStyle = { color: [110, 70, 170], extensions: [new PathStyleExtension({ dash: true })] }
 
 type Site = (typeof SITES)[number]
+type LatLon = { lat: number; lon: number }
 /** The part of a placement the map draws: where each office's links lead. */
 type Links = { primary: { site: Site }; dr: { site: Site } | null } | null
 type MapProps = {
@@ -31,6 +32,8 @@ type MapProps = {
   selectedIds: readonly string[]
   onToggle: (id: string) => void
   offices: readonly Office[]
+  onAddOffice: (at: LatLon) => void
+  onRemoveOffice: (office: Office) => void
   placement: Links
 }
 
@@ -157,35 +160,48 @@ function linkLayers(offices: readonly Office[], placement: Links) {
 }
 
 /** Hit-tests markers on the CPU, so clicks need no GPU picking (whose pixel readback stalls the pipeline). */
-function siteAt({ target: map, point }: MapLayerMouseEvent): Site | undefined {
-  return SITES.find((site) => {
-    const marker = map.project([site.lon, site.lat])
-    return Math.hypot(marker.x - point.x, marker.y - point.y) <= MARKER_HIT_PIXELS
+function markerAt<T extends LatLon>(markers: readonly T[], { target: map, point }: MapLayerMouseEvent): T | undefined {
+  return markers.find((marker) => {
+    const onScreen = map.project([marker.lon, marker.lat])
+    return Math.hypot(onScreen.x - point.x, onScreen.y - point.y) <= MARKER_HIT_PIXELS
   })
 }
 
 /**
  * Every tract as a grey dot, the covered ones in blue, the metros as clickable
  * markers, and the customer's offices linked to the primary and DR sites.
+ * A click removes the office under it, else toggles the metro under it, else
+ * adds an office there. The container gets data-map-ready once the map loads.
  */
-export function CoverageMap({ positions, coverage, radiusKm, selectedIds, onToggle, offices, placement }: MapProps) {
+export function CoverageMap(props: MapProps) {
+  const { positions, coverage, radiusKm, selectedIds, onToggle, offices, onAddOffice, onRemoveOffice, placement } = props
   const [webGl2] = useState(supportsWebGl2)
+  const [loaded, setLoaded] = useState(false)
   const tractLayers = useTractLayers(positions, coverage, radiusKm)
   if (!webGl2) return MAP_UNAVAILABLE
+
+  function resolveClick(event: MapLayerMouseEvent) {
+    const office = markerAt(offices, event)
+    if (office) return onRemoveOffice(office)
+    const site = markerAt(SITES, event)
+    if (site) return onToggle(site.id)
+    onAddOffice({ lat: event.lngLat.lat, lon: event.lngLat.lng })
+  }
+
   return (
     <MapErrorBoundary>
-      <BaseMap
-        initialViewState={CONTIGUOUS_US}
-        mapStyle={MAP_STYLE}
-        onClick={(event) => {
-          const site = siteAt(event)
-          if (site) onToggle(site.id)
-        }}
-      >
-        <DeckOverlay
-          layers={[...tractLayers, ...linkLayers(offices, placement), siteLayer(selectedIds), officeLayer(offices)]}
-        />
-      </BaseMap>
+      <div className="map-view" data-map-ready={loaded}>
+        <BaseMap
+          initialViewState={CONTIGUOUS_US}
+          mapStyle={MAP_STYLE}
+          onLoad={() => setLoaded(true)}
+          onClick={resolveClick}
+        >
+          <DeckOverlay
+            layers={[...tractLayers, ...linkLayers(offices, placement), siteLayer(selectedIds), officeLayer(offices)]}
+          />
+        </BaseMap>
+      </div>
     </MapErrorBoundary>
   )
 }

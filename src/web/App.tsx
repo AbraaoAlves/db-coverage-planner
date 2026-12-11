@@ -14,6 +14,7 @@ const RTT_FORMULA =
 const US_SITE_IDS = SITES.filter((site) => site.country === 'US').map((site) => site.id)
 const DR_MIN_SEPARATION_MI = 250
 const DR_MIN_SEPARATION_KM = DR_MIN_SEPARATION_MI * KM_PER_MILE
+const ADDED_OFFICE_WEIGHT = 100
 
 type Site = (typeof SITES)[number]
 
@@ -144,26 +145,53 @@ type CustomerOfficesProps = {
   offices: readonly Office[]
   placement: Placement<Site> | null
   onLoadSample: () => void
+  onClear: () => void
 }
 
-function CustomerOffices({ offices, placement, onLoadSample }: CustomerOfficesProps) {
+function CustomerOffices({ offices, placement, onLoadSample, onClear }: CustomerOfficesProps) {
   return (
     <section className="customer" data-testid="offices" data-office-count={offices.length}>
       <h2>Customer offices</h2>
-      <button type="button" onClick={onLoadSample}>
-        Load sample customer
-      </button>
+      <div className="office-actions">
+        <button type="button" onClick={onLoadSample}>
+          Load sample customer
+        </button>
+        <button type="button" onClick={onClear}>
+          Clear offices
+        </button>
+      </div>
+      <p className="muted">Click the map to add an office (weight {ADDED_OFFICE_WEIGHT}); click an office to remove it.</p>
       {placement && <PlacementSummary placement={placement} />}
       {offices.length > 0 && <OfficesTable offices={offices} placement={placement} />}
     </section>
   )
 }
 
+/** The customer's offices: loaded as a sample or added and removed by hand, each added one named "Office N". */
+function useOffices() {
+  const [offices, setOffices] = useState<readonly Office[]>([])
+  const [addedCount, setAddedCount] = useState(0)
+  return {
+    offices,
+    add({ lat, lon }: Pick<Office, 'lat' | 'lon'>) {
+      const name = `Office ${addedCount + 1}`
+      setAddedCount(addedCount + 1)
+      setOffices((current) => [...current, { name, lat, lon, weight: ADDED_OFFICE_WEIGHT }])
+    },
+    remove(office: Office) {
+      setOffices((current) => current.filter((other) => other !== office))
+    },
+    loadSample: () => setOffices(SAMPLE_CUSTOMER_OFFICES),
+    clear: () => setOffices([]),
+  }
+}
+
 export function App() {
   const [selectedIds, setSelectedIds] = useState<readonly string[]>(['dallas'])
   const [radiusMi, setRadiusMi] = useState(100)
   const { coverage, positions, error } = useCoverage(selectedIds)
-  const [offices, setOffices] = useState<readonly Office[]>([])
+  const customer = useOffices()
+  const { offices } = customer
   const placement = useMemo(() => recommendPlacement(offices, SITES, DR_MIN_SEPARATION_KM), [offices])
 
   function toggleSite(id: string) {
@@ -186,7 +214,8 @@ export function App() {
         <CustomerOffices
           offices={offices}
           placement={placement}
-          onLoadSample={() => setOffices(SAMPLE_CUSTOMER_OFFICES)}
+          onLoadSample={customer.loadSample}
+          onClear={customer.clear}
         />
         <footer>
           Unofficial prototype. Data: U.S. Census Bureau 2020 centers of population; data center metros at metro
@@ -201,6 +230,8 @@ export function App() {
           selectedIds={selectedIds}
           onToggle={toggleSite}
           offices={offices}
+          onAddOffice={customer.add}
+          onRemoveOffice={customer.remove}
           placement={placement}
         />
       </div>

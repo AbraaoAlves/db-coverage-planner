@@ -86,6 +86,11 @@ body {
   font-size: 1rem;
 }
 
+.office-actions {
+  display: flex;
+  gap: 0.5rem;
+}
+
 .placement p {
   margin: 0 0 0.2rem;
 }
@@ -118,6 +123,10 @@ body {
 .map {
   position: relative;
   min-height: 320px;
+}
+
+.map-view {
+  height: 100%;
 }
 
 .map-unavailable {
