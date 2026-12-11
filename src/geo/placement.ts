@@ -8,7 +8,7 @@ export type Office = LatLon & { name: string; weight: number }
 type Ranked<S> = { site: S; meanRttMs: number }
 
 /** The primary and, when a site lies far enough from it, the disaster-recovery site. */
-type Placement<S> = {
+export type Placement<S> = {
   primary: Ranked<S>
   dr: (Ranked<S> & { separationKm: number }) | null
 }

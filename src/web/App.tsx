@@ -1,7 +1,7 @@
 import { useId, useMemo, useState } from 'react'
 import { type Coverage, populationWithin } from '../geo/coverage'
-import { estimateRttMs, KM_PER_MILE } from '../geo/distance'
-import { type Office, recommendPlacement } from '../geo/placement'
+import { estimateRttMs, KM_PER_MILE, rttMsBetween } from '../geo/distance'
+import { type Office, type Placement, recommendPlacement } from '../geo/placement'
 import { SITES } from '../geo/sites'
 import { CoverageMap } from './CoverageMap'
 import { SAMPLE_CUSTOMER_OFFICES } from './sampleCustomer'
@@ -12,7 +12,10 @@ const RTT_FORMULA =
   'RTT ≈ 2 × distance × 1.5 route factor ÷ 200 km/ms (light in fiber); excludes equipment, queuing and last mile.'
 
 const US_SITE_IDS = SITES.filter((site) => site.country === 'US').map((site) => site.id)
-const DR_MIN_SEPARATION_KM = 250 * KM_PER_MILE
+const DR_MIN_SEPARATION_MI = 250
+const DR_MIN_SEPARATION_KM = DR_MIN_SEPARATION_MI * KM_PER_MILE
+
+type Site = (typeof SITES)[number]
 
 type SiteListProps = {
   selectedIds: readonly string[]
@@ -76,6 +79,86 @@ function ReachSummary({ coverage, radiusMi }: { coverage: Coverage; radiusMi: nu
   )
 }
 
+function rttTo(office: Office, site: Site | undefined): string {
+  return site ? `${rttMsBetween(office, site).toFixed(1)} ms` : '–'
+}
+
+function OfficesTable({ offices, placement }: { offices: readonly Office[]; placement: Placement<Site> | null }) {
+  return (
+    <table className="offices">
+      <thead>
+        <tr>
+          <th>Office</th>
+          <th>RTT to primary</th>
+          <th>RTT to DR</th>
+        </tr>
+      </thead>
+      <tbody>
+        {offices.map((office) => (
+          <tr key={`${office.lat},${office.lon}`}>
+            <td>{office.name}</td>
+            <td>{rttTo(office, placement?.primary.site)}</td>
+            <td>{rttTo(office, placement?.dr?.site)}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  )
+}
+
+function DrSite({ dr }: { dr: Placement<Site>['dr'] }) {
+  if (!dr) return <>no metro lies {DR_MIN_SEPARATION_MI} mi or more from the primary</>
+  return (
+    <>
+      <strong>{dr.site.name}</strong>, {Math.round(dr.separationKm / KM_PER_MILE)} mi away ·{' '}
+      {dr.meanRttMs.toFixed(1)} ms
+    </>
+  )
+}
+
+function PlacementSummary({ placement }: { placement: Placement<Site> }) {
+  const { primary, dr } = placement
+  return (
+    <div
+      className="placement"
+      data-testid="placement"
+      data-primary={primary.site.name}
+      data-dr={dr?.site.name}
+      data-dr-miles={dr && Math.round(dr.separationKm / KM_PER_MILE)}
+    >
+      <p>
+        Primary: <strong>{primary.site.name}</strong> · {primary.meanRttMs.toFixed(1)} ms
+      </p>
+      <p>
+        DR: <DrSite dr={dr} />
+      </p>
+      <p className="muted">
+        Mean <span title={RTT_FORMULA}>RTT</span> weighted by headcount; the DR site is the best one at least{' '}
+        {DR_MIN_SEPARATION_MI} mi from the primary.
+      </p>
+    </div>
+  )
+}
+
+type CustomerOfficesProps = {
+  offices: readonly Office[]
+  placement: Placement<Site> | null
+  onLoadSample: () => void
+}
+
+function CustomerOffices({ offices, placement, onLoadSample }: CustomerOfficesProps) {
+  return (
+    <section className="customer" data-testid="offices" data-office-count={offices.length}>
+      <h2>Customer offices</h2>
+      <button type="button" onClick={onLoadSample}>
+        Load sample customer
+      </button>
+      {placement && <PlacementSummary placement={placement} />}
+      {offices.length > 0 && <OfficesTable offices={offices} placement={placement} />}
+    </section>
+  )
+}
+
 export function App() {
   const [selectedIds, setSelectedIds] = useState<readonly string[]>(['dallas'])
   const [radiusMi, setRadiusMi] = useState(100)
@@ -100,12 +183,11 @@ export function App() {
         <RadiusSlider radiusMi={radiusMi} onChange={setRadiusMi} />
         {error && <p role="alert">{error}</p>}
         {coverage ? <ReachSummary coverage={coverage} radiusMi={radiusMi} /> : <p>Loading population data…</p>}
-        <section className="customer">
-          <h2>Customer offices</h2>
-          <button type="button" onClick={() => setOffices(SAMPLE_CUSTOMER_OFFICES)}>
-            Load sample customer
-          </button>
-        </section>
+        <CustomerOffices
+          offices={offices}
+          placement={placement}
+          onLoadSample={() => setOffices(SAMPLE_CUSTOMER_OFFICES)}
+        />
         <footer>
           Unofficial prototype. Data: U.S. Census Bureau 2020 centers of population; data center metros at metro
           level.

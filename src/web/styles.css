@@ -62,7 +62,8 @@ body {
   font-weight: 600;
 }
 
-.reach [title] {
+.reach [title],
+.placement [title] {
   white-space: nowrap;
   text-decoration: underline dotted;
   cursor: help;
@@ -72,6 +73,40 @@ body {
   margin: 0.4rem 0 0;
   font-size: 0.85rem;
   color: #616e7c;
+}
+
+.customer {
+  display: grid;
+  gap: 0.6rem;
+  justify-items: start;
+}
+
+.customer h2 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.placement p {
+  margin: 0 0 0.2rem;
+}
+
+.offices {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+}
+
+.offices th,
+.offices td {
+  padding: 0.2rem 0.4rem;
+  border-bottom: 1px solid #e4e7eb;
+  text-align: right;
+}
+
+.offices th:first-child,
+.offices td:first-child {
+  padding-left: 0;
+  text-align: left;
 }
 
 .panel footer {
