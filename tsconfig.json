@@ -12,5 +12,5 @@
     "verbatimModuleSyntax": true,
     "skipLibCheck": true
   },
-  "include": ["src", "scripts", "features", "*.ts"]
+  "include": ["src", "scripts", "server", "features", "*.ts"]
 }
