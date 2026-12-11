@@ -1,10 +1,6 @@
 {
-  "entry": [
-    "src/web/main.tsx",
-    "src/web/coverage.worker.ts",
-    "scripts/*.ts",
-    "features/steps/*.ts"
-  ],
+  "entry": ["src/web/main.tsx", "src/web/coverage.worker.ts"],
+  "supportEntry": ["scripts/*.ts", "features/steps/*.ts"],
   "ignorePatterns": ["public/data/**", ".features-gen/**"],
   "boundaries": {
     "zones": [
