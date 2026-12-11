@@ -39,7 +39,7 @@ type MapProps = {
 
 const MAP_UNAVAILABLE = <p className="map-unavailable" role="status">The map needs WebGL2, which this browser does not provide.</p>
 
-function supportsWebGl2(): boolean {
+export function supportsWebGl2(): boolean {
   return document.createElement('canvas').getContext('webgl2') !== null
 }
 

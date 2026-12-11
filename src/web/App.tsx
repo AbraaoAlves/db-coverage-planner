@@ -3,7 +3,7 @@ import { type Coverage, populationWithin } from '../geo/coverage'
 import { estimateRttMs, KM_PER_MILE, rttMsBetween } from '../geo/distance'
 import { type Office, type Placement, recommendPlacement } from '../geo/placement'
 import { SITES } from '../geo/sites'
-import { CoverageMap } from './CoverageMap'
+import { CoverageMap, supportsWebGl2 } from './CoverageMap'
 import { SAMPLE_CUSTOMER_OFFICES } from './sampleCustomer'
 import './styles.css'
 import { useCoverage } from './useCoverage'
@@ -80,6 +80,20 @@ function ReachSummary({ coverage, radiusMi }: { coverage: Coverage; radiusMi: nu
   )
 }
 
+type ReachProps = { coverage: Coverage | undefined; error: string | undefined; radiusMi: number }
+
+function Reach({ coverage, error, radiusMi }: ReachProps) {
+  if (error) {
+    return (
+      <p role="alert">
+        Could not load the population data. Reload the page to try again. ({error})
+      </p>
+    )
+  }
+  if (!coverage) return <p>Loading population data…</p>
+  return <ReachSummary coverage={coverage} radiusMi={radiusMi} />
+}
+
 function rttTo(office: Office, site: Site | undefined): string {
   return site ? `${rttMsBetween(office, site).toFixed(1)} ms` : '–'
 }
@@ -144,11 +158,12 @@ function PlacementSummary({ placement }: { placement: Placement<Site> }) {
 type CustomerOfficesProps = {
   offices: readonly Office[]
   placement: Placement<Site> | null
+  mapAvailable: boolean
   onLoadSample: () => void
   onClear: () => void
 }
 
-function CustomerOffices({ offices, placement, onLoadSample, onClear }: CustomerOfficesProps) {
+function CustomerOffices({ offices, placement, mapAvailable, onLoadSample, onClear }: CustomerOfficesProps) {
   return (
     <section className="customer" data-testid="offices" data-office-count={offices.length}>
       <h2>Customer offices</h2>
@@ -160,7 +175,9 @@ function CustomerOffices({ offices, placement, onLoadSample, onClear }: Customer
           Clear offices
         </button>
       </div>
-      <p className="muted">Click the map to add an office (weight {ADDED_OFFICE_WEIGHT}); click an office to remove it.</p>
+      {mapAvailable && (
+        <p className="muted">Click the map to add an office (weight {ADDED_OFFICE_WEIGHT}); click an office to remove it.</p>
+      )}
       {placement && <PlacementSummary placement={placement} />}
       {offices.length > 0 && <OfficesTable offices={offices} placement={placement} />}
     </section>
@@ -191,6 +208,7 @@ export function App() {
   const [radiusMi, setRadiusMi] = useState(100)
   const { coverage, positions, error } = useCoverage(selectedIds)
   const customer = useOffices()
+  const [mapAvailable] = useState(supportsWebGl2)
   const { offices } = customer
   const placement = useMemo(() => recommendPlacement(offices, SITES, DR_MIN_SEPARATION_KM), [offices])
 
@@ -209,11 +227,11 @@ export function App() {
           onClear={() => setSelectedIds([])}
         />
         <RadiusSlider radiusMi={radiusMi} onChange={setRadiusMi} />
-        {error && <p role="alert">{error}</p>}
-        {coverage ? <ReachSummary coverage={coverage} radiusMi={radiusMi} /> : <p>Loading population data…</p>}
+        <Reach coverage={coverage} error={error} radiusMi={radiusMi} />
         <CustomerOffices
           offices={offices}
           placement={placement}
+          mapAvailable={mapAvailable}
           onLoadSample={customer.loadSample}
           onClear={customer.clear}
         />
