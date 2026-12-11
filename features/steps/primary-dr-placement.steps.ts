@@ -7,7 +7,7 @@ const { Then } = createBdd(test)
 Then('{int} offices are listed', async ({ page }, count: number) => {
   const offices = page.getByTestId('offices')
   await expect(offices).toHaveAttribute('data-office-count', String(count))
-  await expect(offices.getByRole('row')).toHaveCount(count + 1)
+  await expect(offices.getByRole('row').filter({ has: page.getByRole('cell') })).toHaveCount(count)
 })
 
 Then('a primary and a different DR site are recommended', async ({ page }) => {
