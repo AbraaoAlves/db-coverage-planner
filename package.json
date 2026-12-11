@@ -18,7 +18,9 @@
     "@deck.gl/extensions": "^9.4.2",
     "@deck.gl/layers": "^9.4.2",
     "@deck.gl/mapbox": "^9.4.2",
+    "fastify": "^5.12.9",
     "maplibre-gl": "^5.24.1",
+    "postgres": "^4.3.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-map-gl": "^8.1.3"
