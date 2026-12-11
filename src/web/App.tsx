@@ -192,7 +192,7 @@ function useOffices() {
     offices,
     add({ lat, lon }: Pick<Office, 'lat' | 'lon'>) {
       const name = `Office ${addedCount + 1}`
-      setAddedCount(addedCount + 1)
+      setAddedCount((curr) => curr + 1)
       setOffices((current) => [...current, { name, lat, lon, weight: ADDED_OFFICE_WEIGHT }])
     },
     remove(office: Office) {
