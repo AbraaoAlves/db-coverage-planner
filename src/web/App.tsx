@@ -1,39 +1,11 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { useId, useState } from 'react'
 import { type Coverage, populationWithin } from '../geo/coverage'
 import { estimateRttMs, KM_PER_MILE } from '../geo/distance'
 import { SITES } from '../geo/sites'
-import type { CoverageReply, CoverageRequest } from './coverage.worker'
+import { useCoverage } from './useCoverage'
 
-const TRACTS_URL = `${import.meta.env.BASE_URL}data/tracts.bin`
 const RTT_FORMULA =
   'RTT ≈ 2 × distance × 1.5 route factor ÷ 200 km/ms (light in fiber); excludes equipment, queuing and last mile.'
-
-function useCoverage(siteIds: readonly string[]) {
-  const [coverage, setCoverage] = useState<Coverage>()
-  const [error, setError] = useState<string>()
-  const worker = useRef<Worker>(undefined)
-  const latestRequest = useRef(0)
-
-  useEffect(() => {
-    const coverageWorker = new Worker(new URL('./coverage.worker.ts', import.meta.url), { type: 'module' })
-    coverageWorker.addEventListener('message', ({ data }: MessageEvent<CoverageReply>) => {
-      if (data.kind === 'error') setError(data.message)
-      else if (data.requestId === latestRequest.current) setCoverage(data.coverage)
-    })
-    const load: CoverageRequest = { kind: 'load', url: TRACTS_URL }
-    coverageWorker.postMessage(load)
-    worker.current = coverageWorker
-    return () => coverageWorker.terminate()
-  }, [])
-
-  useEffect(() => {
-    latestRequest.current += 1
-    const select: CoverageRequest = { kind: 'select', requestId: latestRequest.current, siteIds }
-    worker.current?.postMessage(select)
-  }, [siteIds])
-
-  return { coverage, error }
-}
 
 function SiteList({ selectedIds, onToggle }: { selectedIds: readonly string[]; onToggle: (id: string) => void }) {
   return (
