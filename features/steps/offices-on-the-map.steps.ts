@@ -11,15 +11,20 @@ const { When, Then } = createBdd(test)
  */
 const EMPTY_SPOT_FROM_CENTRE = { x: -75, y: -75 }
 
-async function clickEmptySpot(page: Page) {
+async function emptySpot(page: Page) {
   const map = page.locator('[data-map-ready="true"]')
   await expect(map).toBeAttached({ timeout: 15_000 })
   const box = await map.boundingBox()
   if (!box) throw new Error('The map has no bounding box')
-  await page.mouse.click(
-    box.x + box.width / 2 + EMPTY_SPOT_FROM_CENTRE.x,
-    box.y + box.height / 2 + EMPTY_SPOT_FROM_CENTRE.y,
-  )
+  return {
+    x: box.x + box.width / 2 + EMPTY_SPOT_FROM_CENTRE.x,
+    y: box.y + box.height / 2 + EMPTY_SPOT_FROM_CENTRE.y,
+  }
+}
+
+async function clickEmptySpot(page: Page) {
+  const { x, y } = await emptySpot(page)
+  await page.mouse.click(x, y)
 }
 
 When('I click an empty spot on the map', async ({ page }) => {
@@ -28,6 +33,17 @@ When('I click an empty spot on the map', async ({ page }) => {
 
 When('I click that spot again', async ({ page }) => {
   await clickEmptySpot(page)
+})
+
+When('I hover that spot', async ({ page }) => {
+  const { x, y } = await emptySpot(page)
+  await page.mouse.move(x, y)
+})
+
+Then('a tooltip names {string} and shows its latency in ms', async ({ page }, name: string) => {
+  const tooltip = page.getByRole('tooltip')
+  await expect(tooltip).toContainText(name)
+  await expect(tooltip).toContainText('ms')
 })
 
 Then('no placement is recommended', async ({ page }) => {

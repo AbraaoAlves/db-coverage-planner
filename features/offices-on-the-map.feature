@@ -22,3 +22,10 @@ Feature: Offices on the map
     When I click "Clear offices"
     Then 0 offices are listed
     And no placement is recommended
+
+  Scenario: Hovering an office shows its latency
+    Given I open the planner
+    And I click an empty spot on the map
+    And 1 offices are listed
+    When I hover that spot
+    Then a tooltip names "Office 1" and shows its latency in ms
