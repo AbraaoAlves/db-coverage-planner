@@ -9,10 +9,27 @@ import { useCoverage } from './useCoverage'
 const RTT_FORMULA =
   'RTT ≈ 2 × distance × 1.5 route factor ÷ 200 km/ms (light in fiber); excludes equipment, queuing and last mile.'
 
-function SiteList({ selectedIds, onToggle }: { selectedIds: readonly string[]; onToggle: (id: string) => void }) {
+const US_SITE_IDS = SITES.filter((site) => site.country === 'US').map((site) => site.id)
+
+type SiteListProps = {
+  selectedIds: readonly string[]
+  onToggle: (id: string) => void
+  onSelectAllUs: () => void
+  onClear: () => void
+}
+
+function SiteList({ selectedIds, onToggle, onSelectAllUs, onClear }: SiteListProps) {
   return (
     <fieldset className="sites">
       <legend>Data center metros</legend>
+      <div className="site-actions">
+        <button type="button" onClick={onSelectAllUs}>
+          All US
+        </button>
+        <button type="button" onClick={onClear}>
+          Clear
+        </button>
+      </div>
       {SITES.map((site) => (
         <label key={site.id}>
           <input type="checkbox" checked={selectedIds.includes(site.id)} onChange={() => onToggle(site.id)} />
@@ -69,7 +86,12 @@ export function App() {
     <main className="planner" data-ready={coverage !== undefined}>
       <aside className="panel">
         <h1>Coverage Planner</h1>
-        <SiteList selectedIds={selectedIds} onToggle={toggleSite} />
+        <SiteList
+          selectedIds={selectedIds}
+          onToggle={toggleSite}
+          onSelectAllUs={() => setSelectedIds(US_SITE_IDS)}
+          onClear={() => setSelectedIds([])}
+        />
         <RadiusSlider radiusMi={radiusMi} onChange={setRadiusMi} />
         {error && <p role="alert">{error}</p>}
         {coverage ? <ReachSummary coverage={coverage} radiusMi={radiusMi} /> : <p>Loading population data…</p>}
