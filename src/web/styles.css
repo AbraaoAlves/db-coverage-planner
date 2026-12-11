@@ -1,0 +1,102 @@
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  color: #1f2933;
+  background: #fff;
+}
+
+.planner {
+  display: grid;
+  grid-template-columns: minmax(300px, 380px) 1fr;
+  height: 100vh;
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  padding: 1.25rem 1.5rem;
+  overflow-y: auto;
+  border-right: 1px solid #e4e7eb;
+}
+
+.panel h1 {
+  margin: 0;
+  font-size: 1.3rem;
+}
+
+.sites {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.3rem 0.75rem;
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+
+.sites legend {
+  margin-bottom: 0.5rem;
+  font-weight: 600;
+}
+
+.sites label {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.9rem;
+}
+
+.radius {
+  display: grid;
+  gap: 0.3rem;
+  font-weight: 600;
+}
+
+.reach {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 600;
+}
+
+.reach [title] {
+  white-space: nowrap;
+  text-decoration: underline dotted;
+  cursor: help;
+}
+
+.muted {
+  margin: 0.4rem 0 0;
+  font-size: 0.85rem;
+  color: #616e7c;
+}
+
+.panel footer {
+  margin-top: auto;
+  font-size: 0.75rem;
+  color: #7b8794;
+}
+
+.map {
+  position: relative;
+  min-height: 320px;
+}
+
+.map-unavailable {
+  padding: 1.5rem;
+  color: #616e7c;
+}
+
+@media (max-width: 760px) {
+  .planner {
+    grid-template-columns: 1fr;
+    height: auto;
+  }
+
+  .map {
+    height: 60vh;
+  }
+}
