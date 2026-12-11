@@ -22,3 +22,8 @@ const FIBRE_KM_PER_MS = 200 // light in glass travels at about two thirds of c
 export function estimateRttMs(km: number): number {
   return (2 * km * ROUTE_FACTOR) / FIBRE_KM_PER_MS
 }
+
+/** Estimated round-trip time between two points over fibre. */
+export function rttMsBetween(a: LatLon, b: LatLon): number {
+  return estimateRttMs(haversineKm(a, b))
+}
