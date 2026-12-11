@@ -1,4 +1,4 @@
-type Tracts = { lon: Float32Array; lat: Float32Array; pop: Uint32Array }
+export type Tracts = { lon: Float32Array; lat: Float32Array; pop: Uint32Array }
 
 const MAGIC = 0x54435254 // "TRCT" read as a little-endian uint32
 const VERSION = 1

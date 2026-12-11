@@ -1,5 +1,7 @@
+import { haversineKm } from './distance'
+import type { Tracts } from './tracts'
+
 type LatLon = { lat: number; lon: number }
-type TractCentroids = { lon: Float32Array; lat: Float32Array; pop: Uint32Array }
 
 type Coverage = {
   /** Distance from each tract centroid to its nearest selected site; Infinity when none is selected. */
@@ -11,19 +13,7 @@ type Coverage = {
   totalPop: number
 }
 
-const EARTH_RADIUS_KM = 6371.0088
-const RADIANS_PER_DEGREE = Math.PI / 180
-
-function haversineKm(a: LatLon, b: LatLon): number {
-  const dLat = (b.lat - a.lat) * RADIANS_PER_DEGREE
-  const dLon = (b.lon - a.lon) * RADIANS_PER_DEGREE
-  const h =
-    Math.sin(dLat / 2) ** 2 +
-    Math.cos(a.lat * RADIANS_PER_DEGREE) * Math.cos(b.lat * RADIANS_PER_DEGREE) * Math.sin(dLon / 2) ** 2
-  return 2 * EARTH_RADIUS_KM * Math.asin(Math.min(1, Math.sqrt(h)))
-}
-
-function nearestSiteKm(tracts: TractCentroids, sites: readonly LatLon[]): Float32Array {
+function nearestSiteKm(tracts: Tracts, sites: readonly LatLon[]): Float32Array {
   const nearestKm = new Float32Array(tracts.pop.length)
   for (let i = 0; i < nearestKm.length; i++) {
     const tract = { lat: tracts.lat[i], lon: tracts.lon[i] }
@@ -34,7 +24,7 @@ function nearestSiteKm(tracts: TractCentroids, sites: readonly LatLon[]): Float3
   return nearestKm
 }
 
-export function buildCoverage(tracts: TractCentroids, sites: readonly LatLon[]): Coverage {
+export function buildCoverage(tracts: Tracts, sites: readonly LatLon[]): Coverage {
   const nearestKm = nearestSiteKm(tracts, sites)
   const order = Uint32Array.from(nearestKm.keys()).sort((a, b) => nearestKm[a] - nearestKm[b])
   const sortedKm = new Float32Array(order.length)
