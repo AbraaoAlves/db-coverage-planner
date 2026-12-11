@@ -5,6 +5,7 @@ import 'maplibre-gl/dist/maplibre-gl.css'
 import { Component, type ReactNode, useMemo, useState } from 'react'
 import { Map as BaseMap, type MapLayerMouseEvent, useControl } from 'react-map-gl/maplibre'
 import type { Coverage } from '../geo/coverage'
+import { rttMsBetween } from '../geo/distance'
 import type { Office } from '../geo/placement'
 import { SITES } from '../geo/sites'
 
@@ -15,6 +16,7 @@ const COVERED_BLUE: [number, number, number, number] = [0, 102, 204, 170]
 const SITE_SELECTED: [number, number, number] = [230, 90, 0]
 const SITE_IDLE: [number, number, number] = [255, 255, 255]
 const MARKER_HIT_PIXELS = 8
+const TOOLTIP_OFFSET_PIXELS = 12
 const FILTER_BY_DISTANCE = [new DataFilterExtension({ filterSize: 1 })]
 const OFFICE_FILL: [number, number, number] = [31, 41, 51]
 type LinkStyle = { color: [number, number, number]; extensions: PathStyleExtension[] }
@@ -167,16 +169,35 @@ function markerAt<T extends LatLon>(markers: readonly T[], { target: map, point 
   })
 }
 
+type Hover = { office: Office; x: number; y: number }
+
+function rttLabel(office: Office, site: Site, suffix = ''): string {
+  return `${rttMsBetween(office, site).toFixed(1)} ms to ${site.name}${suffix}`
+}
+
+function OfficeTooltip({ hover, placement }: { hover: Hover; placement: Links }) {
+  const { office, x, y } = hover
+  const parts = [office.name]
+  if (placement) parts.push(rttLabel(office, placement.primary.site))
+  if (placement?.dr) parts.push(rttLabel(office, placement.dr.site, ' (DR)'))
+  return (
+    <div className="office-tooltip" role="tooltip" style={{ left: x + TOOLTIP_OFFSET_PIXELS, top: y + TOOLTIP_OFFSET_PIXELS }}>
+      {parts.join(' · ')}
+    </div>
+  )
+}
+
 /**
  * Every tract as a grey dot, the covered ones in blue, the metros as clickable
  * markers, and the customer's offices linked to the primary and DR sites.
  * A click removes the office under it, else toggles the metro under it, else
- * adds an office there. The container gets data-map-ready once the map loads.
+ * adds an office there. Hovering an office shows its latency to the primary and DR sites. The container gets data-map-ready once the map loads.
  */
 export function CoverageMap(props: MapProps) {
   const { positions, coverage, radiusKm, selectedIds, onToggle, offices, onAddOffice, onRemoveOffice, placement } = props
   const [webGl2] = useState(supportsWebGl2)
   const [loaded, setLoaded] = useState(false)
+  const [hover, setHover] = useState<Hover | null>(null)
   const tractLayers = useTractLayers(positions, coverage, radiusKm)
   if (!webGl2) return MAP_UNAVAILABLE
 
@@ -188,6 +209,11 @@ export function CoverageMap(props: MapProps) {
     onAddOffice({ lat: event.lngLat.lat, lon: event.lngLat.lng })
   }
 
+  function showOfficeUnderPointer(event: MapLayerMouseEvent) {
+    const office = markerAt(offices, event)
+    setHover((current) => (current?.office === office ? current : office ? { office, ...event.point } : null))
+  }
+
   return (
     <MapErrorBoundary>
       <div className="map-view" data-map-ready={loaded}>
@@ -196,11 +222,14 @@ export function CoverageMap(props: MapProps) {
           mapStyle={MAP_STYLE}
           onLoad={() => setLoaded(true)}
           onClick={resolveClick}
+          onMouseMove={showOfficeUnderPointer}
+          onMouseOut={() => setHover(null)}
         >
           <DeckOverlay
             layers={[...tractLayers, ...linkLayers(offices, placement), siteLayer(selectedIds), officeLayer(offices)]}
           />
         </BaseMap>
+        {hover && offices.includes(hover.office) && <OfficeTooltip hover={hover} placement={placement} />}
       </div>
     </MapErrorBoundary>
   )

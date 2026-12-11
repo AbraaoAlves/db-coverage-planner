@@ -126,7 +126,20 @@ body {
 }
 
 .map-view {
+  position: relative;
   height: 100%;
+}
+
+.office-tooltip {
+  position: absolute;
+  z-index: 1;
+  max-width: 18rem;
+  padding: 0.35rem 0.6rem;
+  border-radius: 4px;
+  background: #1f2933;
+  color: #fff;
+  font-size: 0.8rem;
+  pointer-events: none;
 }
 
 .map-unavailable {
