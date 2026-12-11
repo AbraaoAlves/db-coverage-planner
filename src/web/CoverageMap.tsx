@@ -1,10 +1,11 @@
-import { DataFilterExtension } from '@deck.gl/extensions'
-import { ScatterplotLayer } from '@deck.gl/layers'
+import { DataFilterExtension, PathStyleExtension, type PathStyleExtensionProps } from '@deck.gl/extensions'
+import { PathLayer, ScatterplotLayer } from '@deck.gl/layers'
 import { MapboxOverlay, type MapboxOverlayProps } from '@deck.gl/mapbox'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import { Component, type ReactNode, useMemo, useState } from 'react'
 import { Map as BaseMap, type MapLayerMouseEvent, useControl } from 'react-map-gl/maplibre'
 import type { Coverage } from '../geo/coverage'
+import type { Office } from '../geo/placement'
 import { SITES } from '../geo/sites'
 
 const MAP_STYLE = 'https://tiles.openfreemap.org/styles/positron'
@@ -15,14 +16,22 @@ const SITE_SELECTED: [number, number, number] = [230, 90, 0]
 const SITE_IDLE: [number, number, number] = [255, 255, 255]
 const MARKER_HIT_PIXELS = 8
 const FILTER_BY_DISTANCE = [new DataFilterExtension({ filterSize: 1 })]
+const OFFICE_FILL: [number, number, number] = [31, 41, 51]
+type LinkStyle = { color: [number, number, number]; extensions: PathStyleExtension[] }
+const PRIMARY_LINK: LinkStyle = { color: [200, 50, 30], extensions: [] }
+const DR_LINK: LinkStyle = { color: [110, 70, 170], extensions: [new PathStyleExtension({ dash: true })] }
 
 type Site = (typeof SITES)[number]
+/** The part of a placement the map draws: where each office's links lead. */
+type Links = { primary: { site: Site }; dr: { site: Site } | null } | null
 type MapProps = {
   positions: Float32Array | undefined
   coverage: Coverage | undefined
   radiusKm: number
   selectedIds: readonly string[]
   onToggle: (id: string) => void
+  offices: readonly Office[]
+  placement: Links
 }
 
 const MAP_UNAVAILABLE = <p className="map-unavailable" role="status">The map needs WebGL2, which this browser does not provide.</p>
@@ -107,6 +116,46 @@ function siteLayer(selectedIds: readonly string[]) {
   })
 }
 
+function officeLayer(offices: readonly Office[]) {
+  return new ScatterplotLayer<Office>({
+    id: 'offices',
+    data: offices,
+    radiusUnits: 'pixels',
+    getRadius: 4,
+    stroked: true,
+    lineWidthUnits: 'pixels',
+    getLineWidth: 1.5,
+    getLineColor: [255, 255, 255],
+    getPosition: (office) => [office.lon, office.lat],
+    getFillColor: OFFICE_FILL,
+  })
+}
+
+function linkLayer(id: string, offices: readonly Office[], site: Site, style: LinkStyle) {
+  return new PathLayer<Office, PathStyleExtensionProps<Office>>({
+    id,
+    data: offices,
+    widthUnits: 'pixels',
+    getWidth: 1.5,
+    getColor: style.color,
+    getPath: (office) => [
+      [office.lon, office.lat],
+      [site.lon, site.lat],
+    ],
+    extensions: style.extensions,
+    getDashArray: [6, 4],
+    updateTriggers: { getPath: [site.id] },
+  })
+}
+
+/** A solid line from each office to the primary and a dashed one to the DR site. */
+function linkLayers(offices: readonly Office[], placement: Links) {
+  if (!placement) return []
+  const layers = [linkLayer('primary-links', offices, placement.primary.site, PRIMARY_LINK)]
+  if (placement.dr) layers.push(linkLayer('dr-links', offices, placement.dr.site, DR_LINK))
+  return layers
+}
+
 /** Hit-tests markers on the CPU, so clicks need no GPU picking (whose pixel readback stalls the pipeline). */
 function siteAt({ target: map, point }: MapLayerMouseEvent): Site | undefined {
   return SITES.find((site) => {
@@ -115,8 +164,11 @@ function siteAt({ target: map, point }: MapLayerMouseEvent): Site | undefined {
   })
 }
 
-/** Every tract as a grey dot, the covered ones in blue, and the metros as clickable markers. */
-export function CoverageMap({ positions, coverage, radiusKm, selectedIds, onToggle }: MapProps) {
+/**
+ * Every tract as a grey dot, the covered ones in blue, the metros as clickable
+ * markers, and the customer's offices linked to the primary and DR sites.
+ */
+export function CoverageMap({ positions, coverage, radiusKm, selectedIds, onToggle, offices, placement }: MapProps) {
   const [webGl2] = useState(supportsWebGl2)
   const tractLayers = useTractLayers(positions, coverage, radiusKm)
   if (!webGl2) return MAP_UNAVAILABLE
@@ -130,7 +182,9 @@ export function CoverageMap({ positions, coverage, radiusKm, selectedIds, onTogg
           if (site) onToggle(site.id)
         }}
       >
-        <DeckOverlay layers={[...tractLayers, siteLayer(selectedIds)]} />
+        <DeckOverlay
+          layers={[...tractLayers, ...linkLayers(offices, placement), siteLayer(selectedIds), officeLayer(offices)]}
+        />
       </BaseMap>
     </MapErrorBoundary>
   )

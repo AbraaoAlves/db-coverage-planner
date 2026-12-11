@@ -1,8 +1,10 @@
-import { useId, useState } from 'react'
+import { useId, useMemo, useState } from 'react'
 import { type Coverage, populationWithin } from '../geo/coverage'
 import { estimateRttMs, KM_PER_MILE } from '../geo/distance'
+import { type Office, recommendPlacement } from '../geo/placement'
 import { SITES } from '../geo/sites'
 import { CoverageMap } from './CoverageMap'
+import { SAMPLE_CUSTOMER_OFFICES } from './sampleCustomer'
 import './styles.css'
 import { useCoverage } from './useCoverage'
 
@@ -10,6 +12,7 @@ const RTT_FORMULA =
   'RTT ≈ 2 × distance × 1.5 route factor ÷ 200 km/ms (light in fiber); excludes equipment, queuing and last mile.'
 
 const US_SITE_IDS = SITES.filter((site) => site.country === 'US').map((site) => site.id)
+const DR_MIN_SEPARATION_KM = 250 * KM_PER_MILE
 
 type SiteListProps = {
   selectedIds: readonly string[]
@@ -77,6 +80,8 @@ export function App() {
   const [selectedIds, setSelectedIds] = useState<readonly string[]>(['dallas'])
   const [radiusMi, setRadiusMi] = useState(100)
   const { coverage, positions, error } = useCoverage(selectedIds)
+  const [offices, setOffices] = useState<readonly Office[]>([])
+  const placement = useMemo(() => recommendPlacement(offices, SITES, DR_MIN_SEPARATION_KM), [offices])
 
   function toggleSite(id: string) {
     setSelectedIds((ids) => (ids.includes(id) ? ids.filter((other) => other !== id) : [...ids, id]))
@@ -95,6 +100,12 @@ export function App() {
         <RadiusSlider radiusMi={radiusMi} onChange={setRadiusMi} />
         {error && <p role="alert">{error}</p>}
         {coverage ? <ReachSummary coverage={coverage} radiusMi={radiusMi} /> : <p>Loading population data…</p>}
+        <section className="customer">
+          <h2>Customer offices</h2>
+          <button type="button" onClick={() => setOffices(SAMPLE_CUSTOMER_OFFICES)}>
+            Load sample customer
+          </button>
+        </section>
         <footer>
           Unofficial prototype. Data: U.S. Census Bureau 2020 centers of population; data center metros at metro
           level.
@@ -107,6 +118,8 @@ export function App() {
           radiusKm={radiusMi * KM_PER_MILE}
           selectedIds={selectedIds}
           onToggle={toggleSite}
+          offices={offices}
+          placement={placement}
         />
       </div>
     </main>
