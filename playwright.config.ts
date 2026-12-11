@@ -14,6 +14,8 @@ const command = process.env.CI
 
 export default defineConfig({
   testDir,
+  // software WebGL in parallel workers makes DOM updates slower than the 5 s default
+  expect: { timeout: 15_000 },
   use: { baseURL },
   projects: [
     {
