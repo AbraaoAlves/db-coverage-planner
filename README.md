@@ -25,6 +25,11 @@ bun run dev      # http://localhost:5173/
 bun run check    # typecheck, Vitest, fallow quality gate
 bun run bdd      # Playwright + playwright-bdd scenarios in features/
 bun run data     # rebuild public/data/ from the Census source (checksum-verified, deterministic)
+
+# Backend parity spike (needs Docker)
+bun run test:parity              # starts its own PostGIS container
+docker compose up -d             # PostGIS on localhost:5433
+bun server/coverage-api.ts       # http://localhost:3000/api/coverage?sites=dallas,chicago&radiusMi=100
 ```
 
 ## How it's tested
@@ -60,6 +65,15 @@ Deviations from the original plan:
 - **Bundle size** (`vite build`, then `gzip -9`): main JS (app, React and deck.gl) 307.3 kB; maplibre-gl, loaded lazily, 269.6 kB; luma.gl WebGL chunk 6.5 kB; worker 1.8 kB; CSS 10.5 kB. The data file is 1.0 MB uncompressed.
 - **Reproducible data.** Two `bun run data` runs gave identical sha256 hashes. The build also verifies the checksum of the Census source file.
 
+## Backend parity spike
+
+This spike checks whether a backend can serve the same coverage numbers. The web app still runs on the worker. [`server/coverage-api.ts`](server/coverage-api.ts) is a Fastify route over PostGIS 3.5 (`postgis/postgis:17-3.5`), written in plain SQL with `postgres`. `GET /api/coverage?sites=…&radiusMi=…` returns `{ population, share }`. On startup it loads the tracts from `tracts.bin`, decoded with `src/geo/tracts.ts`, in a single `unnest` insert, then builds a GiST index on `geog`.
+
+- **Parity.** [`server/coverage-api.parity.test.ts`](server/coverage-api.parity.test.ts) starts a real PostGIS with testcontainers and calls the route through Fastify `inject`. For the 26 US metros and for Dallas alone, both at 100 mi, the API returns the same population as `src/geo`: 187,445,344 and 9,086,915. That is well inside the 0.01 percentage-point tolerance. `ST_DWithin(…, false)` measures on a sphere, as the haversine does. When the radius is passed in miles instead of metres, both cases fail.
+- **Sphere vs spheroid.** Rerunning the query with `use_spheroid = true` gives 187,407,976 for the 26 US metros, which is 37,368 fewer people (56.5533% → 56.5420%, −0.0113 pp). For Dallas the count does not change.
+- **The index needs a join.** The query written as `WHERE EXISTS (… ST_DWithin …)` is planned as a nested-loop semi join over a sequential scan of all 84,414 tracts. Its median time for the 26 US metros was 1,051 ms (range 1,027–1,374 ms, n=7). Joining sites to tracts and then summing the matching ids lets the planner probe the index once per metro: `Bitmap Index Scan on tracts_geog (actual time=0.362..0.362 rows=3488 loops=26)`, `Index Cond: (geog && _st_expand(s.geog, '160934.4'::double precision))`. That form took a median of 177 ms (range 119–199 ms, n=7). Times are from `EXPLAIN ANALYZE` on the same Linux dev machine, in Docker. The browser's worker takes about 218 ms, but it computes the distances for every radius at once.
+- **No ORM.** Prisma has no type for PostGIS geography, so every query here would end up in `$queryRaw` anyway.
+
 ## What is estimated
 
 - Latency: a formula from straight-line distance, not a measurement.
@@ -71,7 +85,7 @@ Deviations from the original plan:
 
 - Facility-level addresses instead of metro centroids.
 - Real latency from network telemetry instead of the formula.
-- Serve the same data contract from a backend-for-frontend (Fastify + PostGIS) inside a customer portal.
+- Grow the backend parity spike into a backend-for-frontend inside a customer portal, serving the same data contract.
 - Hazard-aware DR placement, using the FEMA National Risk Index.
 
 ---

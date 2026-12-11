@@ -9,6 +9,7 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "test:parity": "vitest run --config vitest.parity.config.ts",
     "bdd": "bddgen && playwright test",
     "data": "bun scripts/build-tracts.ts",
     "quality": "fallow --fail-on-issues && fallow architecture --fail-on-issues",
