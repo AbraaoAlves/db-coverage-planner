@@ -1,0 +1,32 @@
+type Site = { id: string; name: string; lat: number; lon: number; country: 'US' | 'UK' }
+
+/** Data center metros, located at the metro centre rather than at a facility address. */
+export const SITES: readonly Site[] = [
+  { id: 'irvine', name: 'Irvine', lat: 33.6846, lon: -117.8265, country: 'US' },
+  { id: 'las-vegas', name: 'Las Vegas', lat: 36.1699, lon: -115.1398, country: 'US' },
+  { id: 'los-angeles', name: 'Los Angeles', lat: 34.0522, lon: -118.2437, country: 'US' },
+  { id: 'salt-lake-city', name: 'Salt Lake City', lat: 40.7608, lon: -111.891, country: 'US' },
+  { id: 'san-diego', name: 'San Diego', lat: 32.7157, lon: -117.1611, country: 'US' },
+  { id: 'seattle', name: 'Seattle', lat: 47.6062, lon: -122.3321, country: 'US' },
+  { id: 'silicon-valley', name: 'Silicon Valley', lat: 37.3541, lon: -121.9552, country: 'US' },
+  { id: 'chicago', name: 'Chicago', lat: 41.8781, lon: -87.6298, country: 'US' },
+  { id: 'denver', name: 'Denver', lat: 39.7392, lon: -104.9903, country: 'US' },
+  { id: 'indianapolis', name: 'Indianapolis', lat: 39.7684, lon: -86.1581, country: 'US' },
+  { id: 'kansas-city', name: 'Kansas City', lat: 39.0997, lon: -94.5786, country: 'US' },
+  { id: 'minneapolis', name: 'Minneapolis', lat: 44.9778, lon: -93.265, country: 'US' },
+  { id: 'atlanta', name: 'Atlanta', lat: 33.749, lon: -84.388, country: 'US' },
+  { id: 'austin', name: 'Austin', lat: 30.2672, lon: -97.7431, country: 'US' },
+  { id: 'dallas', name: 'Dallas', lat: 32.7767, lon: -96.797, country: 'US' },
+  { id: 'houston', name: 'Houston', lat: 29.7604, lon: -95.3698, country: 'US' },
+  { id: 'memphis', name: 'Memphis', lat: 35.1495, lon: -90.049, country: 'US' },
+  { id: 'miami', name: 'Miami', lat: 25.7617, lon: -80.1918, country: 'US' },
+  { id: 'waco', name: 'Waco', lat: 31.5493, lon: -97.1467, country: 'US' },
+  { id: 'boston', name: 'Boston', lat: 42.3601, lon: -71.0589, country: 'US' },
+  { id: 'cleveland', name: 'Cleveland', lat: 41.4993, lon: -81.6944, country: 'US' },
+  { id: 'new-jersey', name: 'New Jersey', lat: 40.5549, lon: -74.4643, country: 'US' },
+  { id: 'new-york', name: 'New York City', lat: 40.7128, lon: -74.006, country: 'US' },
+  { id: 'northern-virginia', name: 'Northern Virginia', lat: 39.0438, lon: -77.4874, country: 'US' },
+  { id: 'philadelphia', name: 'Philadelphia', lat: 39.9526, lon: -75.1652, country: 'US' },
+  { id: 'pittsburgh', name: 'Pittsburgh', lat: 40.4406, lon: -79.9959, country: 'US' },
+  { id: 'london', name: 'London', lat: 51.5074, lon: -0.1278, country: 'UK' },
+]
