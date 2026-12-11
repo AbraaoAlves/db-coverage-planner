@@ -1,0 +1,33 @@
+{
+  "name": "db-coverage-planner",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --passWithNoTests",
+    "bdd": "bddgen && playwright test",
+    "data": "bun scripts/build-tracts.ts",
+    "quality": "fallow --fail-on-issues && fallow architecture --fail-on-issues",
+    "check": "bun run typecheck && bun run test && bun run quality"
+  },
+  "dependencies": {
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.0",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "fallow": "~3.56",
+    "playwright-bdd": "^9",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.2",
+    "vitest": "^5.1.2"
+  }
+}
