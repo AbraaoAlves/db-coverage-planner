@@ -32,6 +32,13 @@ jobs:
       - run: bunx playwright install --with-deps chromium
       - name: BDD scenarios (production build under the Pages subpath)
         run: bun run bdd
+      - name: Keep the Playwright report, with a trace of each failure
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report
+          path: playwright-report/
+          if-no-files-found: ignore
       - name: Build for GitHub Pages
         run: bun run build
         env:

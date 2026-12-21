@@ -14,9 +14,11 @@ const command = process.env.CI
 
 export default defineConfig({
   testDir,
+  forbidOnly: !!process.env.CI,
+  reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
   // software WebGL in parallel workers makes DOM updates slower than the 5 s default
   expect: { timeout: 15_000 },
-  use: { baseURL },
+  use: { baseURL, trace: 'retain-on-failure' },
   projects: [
     {
       name: 'chromium',
