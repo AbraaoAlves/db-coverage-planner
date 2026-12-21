@@ -19,7 +19,12 @@ Then('a primary and a different DR site are recommended', async ({ page }) => {
   expect(dr).not.toBe(primary)
 })
 
-Then('the DR site is at least {int} miles from the primary', async ({ page }, miles: number) => {
-  const drMiles = await page.getByTestId('placement').getAttribute('data-dr-miles')
-  expect(Number(drMiles)).toBeGreaterThanOrEqual(miles)
-})
+Then(
+  'the primary is {string} and the DR site {string}, {int} miles apart',
+  async ({ page }, primary: string, dr: string, miles: number) => {
+    const placement = page.getByTestId('placement')
+    await expect(placement).toHaveAttribute('data-primary', primary)
+    await expect(placement).toHaveAttribute('data-dr', dr)
+    await expect(placement).toHaveAttribute('data-dr-miles', String(miles))
+  },
+)
