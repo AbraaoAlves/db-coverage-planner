@@ -2,9 +2,9 @@
   "mcpServers": {
     "fallow": {
       "type": "stdio",
-      "command": "npx",
+      "command": "bunx",
       "args": [
-        "--no",
+        "--no-install",
         "fallow-mcp"
       ],
       "env": {
