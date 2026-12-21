@@ -36,6 +36,7 @@ bun run bdd      # Playwright + playwright-bdd scenarios in features/
 bun run data     # rebuild public/data/ from the Census source (checksum-verified, deterministic)
 
 # Backend parity spike (needs Docker)
+# Not at the same time as `check` or `bdd`: a starting container changes the network, and Chromium drops its requests
 bun run test:parity              # starts its own PostGIS container
 docker compose up -d             # PostGIS on localhost:5433
 bun server/coverage-api.ts       # http://localhost:3000/api/coverage?sites=dallas,chicago&radiusMi=100
