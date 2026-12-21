@@ -2,6 +2,7 @@ Feature: Market reach
   A planner sees how many people live within a radius of the selected
   data center metros, and the round-trip latency that radius implies.
 
+  @smoke
   Scenario: Opening the planner shows Dallas and its population reach
     Given I open the planner
     Then the only selected site is "Dallas"

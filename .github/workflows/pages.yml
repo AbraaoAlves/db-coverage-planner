@@ -77,3 +77,27 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v5
+
+  # reports only: it does not roll back, and an OpenFreeMap outage can turn it red after a good deploy
+  smoke:
+    needs: deploy
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: oven-sh/setup-bun@v2
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: bun install --frozen-lockfile
+      - run: bunx playwright install --with-deps chromium
+      - name: Smoke scenarios against the live site, with real map tiles
+        run: bunx bddgen && bunx playwright test --grep @smoke
+        env:
+          BASE_URL: https://abraaoalves.me/db-coverage-planner/
+      - name: Keep the Playwright report, with a trace of each failure
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: smoke-report
+          path: playwright-report/
+          if-no-files-found: ignore

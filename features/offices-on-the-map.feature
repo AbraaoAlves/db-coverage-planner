@@ -2,6 +2,7 @@ Feature: Offices on the map
   A planner builds a customer by hand: clicking an empty spot on the map
   adds an office there, and clicking an office removes it.
 
+  @smoke
   Scenario: Clicking the map adds an office
     Given I open the planner
     And 0 offices are listed
