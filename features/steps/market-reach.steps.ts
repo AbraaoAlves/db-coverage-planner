@@ -53,6 +53,18 @@ Given('I open the planner', async ({ page }) => {
   await expect(page.locator('[data-ready="true"]')).toBeAttached({ timeout: 15_000 })
 })
 
+Given('the population data is missing', async ({ context }) => {
+  await context.route('**/data/tracts.bin', (route) => route.fulfill({ status: 404 }))
+})
+
+When('I open the planner without its data', async ({ page }) => {
+  await page.goto('./')
+})
+
+Then('an alert reads {string}', async ({ page }, text: string) => {
+  await expect(page.getByRole('alert')).toContainText(text)
+})
+
 Then('the only selected site is {string}', async ({ page }, name: string) => {
   const checked = page.getByRole('checkbox', { checked: true })
   await expect(checked).toHaveCount(1)

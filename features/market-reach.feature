@@ -14,3 +14,8 @@ Feature: Market reach
     And I note the covered population
     When I widen the radius by one step
     Then the covered population is greater than before
+
+  Scenario: The population data cannot be loaded
+    Given the population data is missing
+    When I open the planner without its data
+    Then an alert reads "Could not load the population data. Reload the page to try again."
