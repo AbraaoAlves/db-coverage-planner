@@ -1,0 +1,23 @@
+version: 2
+updates:
+  # @playwright/test must move together with the image tag in .devcontainer/Dockerfile:
+  # each Playwright release drives its own Chromium build. Update the tag in the same pull request.
+  - package-ecosystem: bun
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      dependencies:
+        patterns: ['*']
+    ignore:
+      # deck.gl 9.4 breaks on maplibre-gl 6 (see the README)
+      - dependency-name: maplibre-gl
+        update-types: ['version-update:semver-major']
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ['*']
