@@ -10,11 +10,29 @@ const BLANK_MAP_STYLE = {
   layers: [{ id: 'background', type: 'background', paint: { 'background-color': '#f2f3f0' } }],
 }
 
+/**
+ * Skips the two layers of 84,414 tract dots. Software WebGL takes over a second
+ * to draw each, and their queued frames hold up the next scenario in the same
+ * browser, even after the page closes. No scenario reads pixels; the smoke run draws everything.
+ */
+function skipTractDots() {
+  const MOST_MARKERS = 1000
+  const gl = WebGL2RenderingContext.prototype
+  const { drawArraysInstanced, drawElementsInstanced } = gl
+  gl.drawArraysInstanced = function (...args) {
+    if (args[3] <= MOST_MARKERS) drawArraysInstanced.apply(this, args)
+  }
+  gl.drawElementsInstanced = function (...args) {
+    if (args[4] <= MOST_MARKERS) drawElementsInstanced.apply(this, args)
+  }
+}
+
 export const test = base.extend<{ reach: Reach }>({
-  // against a deployed site (BASE_URL) the real tiles are part of what is tested
+  // against a deployed site (BASE_URL) the real tiles and dots are part of what is tested
   context: async ({ context }, use) => {
     if (!process.env.BASE_URL) {
       await context.route('https://tiles.openfreemap.org/**', (route) => route.fulfill({ json: BLANK_MAP_STYLE }))
+      await context.addInitScript(skipTractDots)
     }
     await use(context)
   },
