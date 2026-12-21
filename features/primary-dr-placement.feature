@@ -8,5 +8,4 @@ Feature: Primary and DR placement
     Given I open the planner
     When I click "Load sample customer"
     Then 12 offices are listed
-    And a primary and a different DR site are recommended
-    And the DR site is at least 250 miles from the primary
+    And the primary is "Memphis" and the DR site "Indianapolis", 384 miles apart

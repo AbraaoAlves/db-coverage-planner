@@ -65,11 +65,19 @@ const coverageSchema = {
   },
 } as const
 
+/** An unknown metro would match no rows and read as a real answer of 0 people. */
+function rejectUnknownSites(siteIds: string[]) {
+  const unknown = siteIds.filter((id) => !SITES.some((site) => site.id === id))
+  if (unknown.length > 0) throw Object.assign(new Error(`Unknown sites: ${unknown.join(', ')}`), { statusCode: 400 })
+}
+
 export function buildApp(sql: Sql): FastifyInstance {
   const app = Fastify()
-  app.get<{ Querystring: CoverageQuery }>('/api/coverage', { schema: coverageSchema }, (request) =>
-    coverage(sql, request.query.sites.split(','), request.query.radiusMi),
-  )
+  app.get<{ Querystring: CoverageQuery }>('/api/coverage', { schema: coverageSchema }, async (request) => {
+    const siteIds = request.query.sites.split(',')
+    rejectUnknownSites(siteIds)
+    return coverage(sql, siteIds, request.query.radiusMi)
+  })
   return app
 }
 

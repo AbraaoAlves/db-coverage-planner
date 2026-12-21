@@ -25,16 +25,18 @@ Where should a workload live across a set of data center metros, judged by how m
 
 ## Run it
 
-Requires [Bun](https://bun.sh).
+Requires [Bun](https://bun.sh) 1.5 or later. Or open the repo in its [devcontainer](.devcontainer/devcontainer.json), which brings Bun, Node 24, Chromium and Docker.
 
 ```sh
 bun install
 bun run dev      # http://localhost:5173/
-bun run check    # typecheck, Vitest, fallow quality gate
+bunx playwright install chromium   # once, for the app and BDD tests
+bun run check    # bun lint, typecheck, Vitest, fallow quality gate
 bun run bdd      # Playwright + playwright-bdd scenarios in features/
 bun run data     # rebuild public/data/ from the Census source (checksum-verified, deterministic)
 
 # Backend parity spike (needs Docker)
+# Not at the same time as `check`: a starting container changes the network, and Chromium drops its requests
 bun run test:parity              # starts its own PostGIS container
 docker compose up -d             # PostGIS on localhost:5433
 bun server/coverage-api.ts       # http://localhost:3000/api/coverage?sites=dallas,chicago&radiusMi=100
@@ -45,9 +47,13 @@ bun server/coverage-api.ts       # http://localhost:3000/api/coverage?sites=dall
 - **BDD first, then TDD.** Each feature starts as a failing Gherkin scenario, then red-green-refactor loops run until it passes. The [`features/`](features/) folder is the living documentation.
 - **Scenarios drive the DOM only.** They click buttons and read text and attributes in a real Chromium. They never compare canvas pixels.
 - **An oracle test for the numbers.** [`src/geo/coverage.test.ts`](src/geo/coverage.test.ts) runs the real data file and matches an independent Python computation exactly in 6 cases. For example, the 26 US metros at 100 mi reach 187,445,344 people (56.553%); Dallas alone at 100 mi reaches 9,086,915 (2.742%).
+- **Whole-app tests without a map.** [`src/web/App.test.tsx`](src/web/App.test.tsx) renders the full `<App />` with Testing Library in a real Chromium with WebGL off, using the real worker and data file and no mocks.
 - **Unit tests only for dense pure logic.** Placement has two: the DR site must respect the minimum separation, and the primary must follow the headcount weights.
-- **A quality gate.** [fallow](https://www.npmjs.com/package/fallow) fails the build on dead code, unused dependencies and exports, duplication and complexity. It also enforces module boundaries: `src/geo` imports nothing from `src/web`, and `features/` imports nothing from `src/`.
-- **CI runs `check` and `bdd` before every deploy.** The scenarios run against the production build under the Pages subpath.
+- **A quality gate.** `bun lint` checks the code, and [fallow](https://www.npmjs.com/package/fallow) fails the build on dead code, unused dependencies and exports, duplication and complexity. It also enforces module boundaries: `src/geo` imports nothing from `src/web`, and `features/` imports nothing from `src/`.
+- **Accessibility.** One scenario runs [axe](https://github.com/dequelabs/axe-core) on the control panel with the sample customer loaded. The map's own controls are out of its scope.
+- **The scenarios stub what they do not check.** Locally and in CI, they use a blank map style, so they do not need the tile host, and skip drawing the tract dots, which no scenario reads. Runs against a deployed site (`BASE_URL`) use the real tiles and dots.
+- **CI.** Pull requests must pass three parallel jobs: `check`, `bdd` (against the production build under the Pages subpath) and `parity` (the [PostGIS spike](#backend-parity-spike)). A push to `main` runs them again, deploys the build that `bdd` tested, then runs a `smoke` job: two scenarios against the live site. `smoke` reports; it does not roll back.
+- **Flake policy: no retries.** A failed scenario keeps a trace, and CI uploads it with the report. Read the trace, find the cause, fix it. The one flake so far: on software WebGL, a closed page's queued draws of 84,414 dots held up the next scenario in the same browser. With 4 workers and every scenario run three times, 24 of 30 passed in 225 s before the draws were skipped, and 30 of 30 in 77 s after.
 
 ## The data file: `tracts.bin`
 
@@ -115,7 +121,7 @@ Deviations from the original plan:
 
 This spike checks whether a backend can serve the same coverage numbers. The web app still runs on the worker. [`server/coverage-api.ts`](server/coverage-api.ts) is a Fastify route over PostGIS 3.5 (`postgis/postgis:17-3.5`), written in plain SQL with `postgres`. `GET /api/coverage?sites=…&radiusMi=…` returns `{ population, share }`. On startup it loads the tracts from `tracts.bin`, decoded with `src/geo/tracts.ts`, in a single `unnest` insert, then builds a GiST index on `geog`.
 
-- **Parity.** [`server/coverage-api.parity.test.ts`](server/coverage-api.parity.test.ts) starts a real PostGIS with testcontainers and calls the route through Fastify `inject`. For the 26 US metros and for Dallas alone, both at 100 mi, the API returns the same population as `src/geo`: 187,445,344 and 9,086,915. That is well inside the 0.01 percentage-point tolerance. `ST_DWithin(…, false)` measures on a sphere, as the haversine does. When the radius is passed in miles instead of metres, both cases fail.
+- **Parity.** [`server/coverage-api.parity.test.ts`](server/coverage-api.parity.test.ts) starts a real PostGIS with testcontainers and calls the route through Fastify `inject`. For the 26 US metros and for Dallas alone, both at 100 mi, the API returns the same population as `src/geo`: 187,445,344 and 9,086,915. That is well inside the 0.01 percentage-point tolerance. `ST_DWithin(…, false)` measures on a sphere, as the haversine does. When the radius is passed in miles instead of metres, both cases fail. An unknown metro returns 400 and is named in the message.
 - **Sphere vs spheroid.** Rerunning the query with `use_spheroid = true` gives 187,407,976 for the 26 US metros, which is 37,368 fewer people (56.5533% → 56.5420%, −0.0113 pp). For Dallas the count does not change.
 - **The index needs a join.** The query written as `WHERE EXISTS (… ST_DWithin …)` is planned as a nested-loop semi join over a sequential scan of all 84,414 tracts. Its median time for the 26 US metros was 1,051 ms (range 1,027–1,374 ms, n=7). Joining sites to tracts and then summing the matching ids lets the planner probe the index once per metro: `Bitmap Index Scan on tracts_geog (actual time=0.362..0.362 rows=3488 loops=26)`, `Index Cond: (geog && _st_expand(s.geog, '160934.4'::double precision))`. That form took a median of 177 ms (range 119–199 ms, n=7). Times are from `EXPLAIN ANALYZE` on the same Linux dev machine, in Docker. The browser's worker takes about 218 ms, but it computes the distances for every radius at once.
 - **No ORM.** Prisma has no type for PostGIS geography, so every query here would end up in `$queryRaw` anyway.

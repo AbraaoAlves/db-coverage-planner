@@ -59,3 +59,9 @@ describe('the PostGIS coverage API agrees with the browser within 0.01 percentag
     expect(body.population).toBe(population)
   })
 })
+
+it('rejects an unknown metro by name instead of counting nobody', async () => {
+  const response = await app.inject({ url: '/api/coverage?sites=dallas,atlantis&radiusMi=100' })
+  expect(response.statusCode).toBe(400)
+  expect(response.json<{ message: string }>().message).toBe('Unknown sites: atlantis')
+})

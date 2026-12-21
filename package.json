@@ -1,19 +1,21 @@
 {
   "name": "db-coverage-planner",
   "private": true,
+  "packageManager": "bun@1.5.0",
   "version": "0.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
+    "lint": "bun lint --no-script --max-warnings=0",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:parity": "vitest run --config vitest.parity.config.ts",
     "bdd": "bddgen && playwright test",
     "data": "bun scripts/build-tracts.ts",
     "quality": "fallow --fail-on-issues && fallow architecture --fail-on-issues",
-    "check": "bun run typecheck && bun run test && bun run quality"
+    "check": "bun run lint && bun run typecheck && bun run test && bun run quality"
   },
   "dependencies": {
     "@deck.gl/extensions": "^9.4.2",
@@ -27,11 +29,16 @@
     "react-map-gl": "^8.1.3"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@playwright/test": "^1.66.0",
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/react": "^16.3.3",
+    "@testing-library/user-event": "^14.6.15",
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
+    "@vitest/browser-playwright": "^5.1.2",
     "fallow": "~3.56",
     "playwright-bdd": "^9",
     "testcontainers": "^12.2.2",
