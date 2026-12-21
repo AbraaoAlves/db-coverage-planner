@@ -1,19 +1,21 @@
 {
   "name": "db-coverage-planner",
   "private": true,
+  "packageManager": "bun@1.5.0",
   "version": "0.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
+    "lint": "bun lint --no-script --max-warnings=0",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:parity": "vitest run --config vitest.parity.config.ts",
     "bdd": "bddgen && playwright test",
     "data": "bun scripts/build-tracts.ts",
     "quality": "fallow --fail-on-issues && fallow architecture --fail-on-issues",
-    "check": "bun run typecheck && bun run test && bun run quality"
+    "check": "bun run lint && bun run typecheck && bun run test && bun run quality"
   },
   "dependencies": {
     "@deck.gl/extensions": "^9.4.2",
