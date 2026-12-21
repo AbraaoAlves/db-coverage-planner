@@ -76,6 +76,32 @@ jobs:
       - name: PostGIS returns the same populations as the browser
         run: bun run test:parity
 
+  # reports only: a surviving mutant is changed code that no test checks; not a required check
+  mutation:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: oven-sh/setup-bun@v2
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: bun install --frozen-lockfile
+      - run: bunx playwright install --with-deps chromium
+      - name: Mutants in the changed code that the tests do not kill
+        run: |
+          {
+            echo '## Mutation testing of the changed code'
+            echo '```text'
+            bunx fallow mutation --base "origin/$BASE_REF" --time-budget 10m 2>&1
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+        env:
+          BASE_REF: ${{ github.base_ref }}
+
   deploy:
     needs: [check, bdd, parity]
     if: github.ref == 'refs/heads/main'
