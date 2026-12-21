@@ -3,7 +3,21 @@ import { createBdd, test as base } from 'playwright-bdd'
 
 type Reach = { populationBefore: number }
 
+/** A blank basemap, so scenarios do not depend on the public tile host. */
+const BLANK_MAP_STYLE = {
+  version: 8,
+  sources: {},
+  layers: [{ id: 'background', type: 'background', paint: { 'background-color': '#f2f3f0' } }],
+}
+
 export const test = base.extend<{ reach: Reach }>({
+  // against a deployed site (BASE_URL) the real tiles are part of what is tested
+  context: async ({ context }, use) => {
+    if (!process.env.BASE_URL) {
+      await context.route('https://tiles.openfreemap.org/**', (route) => route.fulfill({ json: BLANK_MAP_STYLE }))
+    }
+    await use(context)
+  },
   reach: async ({}, use) => {
     await use({ populationBefore: 0 })
   },
