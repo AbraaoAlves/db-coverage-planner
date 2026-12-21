@@ -1,0 +1,14 @@
+{
+  "name": "db-coverage-planner",
+  "build": { "dockerfile": "Dockerfile" },
+  "features": {
+    // The PostGIS parity test starts its own container. Without the runtime switch the
+    // feature uses legacy iptables only where it works; newer kernels have just nftables.
+    "ghcr.io/devcontainers/features/docker-in-docker:4": { "iptablesSwitchAtRuntime": false }
+  },
+  "remoteUser": "ubuntu",
+  // Chromium can crash on Docker's default 64 MB of shared memory
+  "runArgs": ["--init", "--ipc=host"],
+  "forwardPorts": [5173],
+  "postCreateCommand": "bun install --frozen-lockfile"
+}
