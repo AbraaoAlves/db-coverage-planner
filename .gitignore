@@ -9,3 +9,5 @@ blob-report
 coverage
 *.log
 .DS_Store
+.claude/worktrees
+.claude/settings.local.json

@@ -1,0 +1,15 @@
+{
+  "mcpServers": {
+    "fallow": {
+      "type": "stdio",
+      "command": "bunx",
+      "args": [
+        "--no-install",
+        "fallow-mcp"
+      ],
+      "env": {
+        "FALLOW_MCP_SKILLS": "off"
+      }
+    }
+  }
+}

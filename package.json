@@ -14,7 +14,7 @@
     "test:parity": "vitest run --config vitest.parity.config.ts",
     "bdd": "bddgen && playwright test",
     "data": "bun scripts/build-tracts.ts",
-    "quality": "fallow --fail-on-issues && fallow architecture --fail-on-issues",
+    "quality": "fallow --fail-on-issues && fallow architecture --fail-on-issues && fallow health --min-score 95",
     "check": "bun run lint && bun run typecheck && bun run test && bun run quality"
   },
   "dependencies": {

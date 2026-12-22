@@ -15,6 +15,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          # the audit compares the pull request with its base branch
+          fetch-depth: 0
       - uses: oven-sh/setup-bun@v2
       - uses: actions/setup-node@v7
         with:
@@ -23,6 +26,18 @@ jobs:
       - run: bunx playwright install --with-deps chromium
       - name: Lint, typecheck, unit and integration tests, quality gate
         run: bun run check
+      - name: The pull request adds no dead code, complexity, duplication or styling drift
+        if: github.event_name == 'pull_request'
+        run: bunx fallow audit --base "origin/$BASE_REF" --format github-annotations
+        env:
+          BASE_REF: ${{ github.base_ref }}
+      - name: Audit and coverage gaps in the job summary
+        if: always() && github.event_name == 'pull_request'
+        run: |
+          bunx fallow review --base "origin/$BASE_REF" --format github-summary >> "$GITHUB_STEP_SUMMARY"
+          bunx fallow health --coverage-gaps --report-only --format markdown >> "$GITHUB_STEP_SUMMARY"
+        env:
+          BASE_REF: ${{ github.base_ref }}
 
   bdd:
     runs-on: ubuntu-latest
@@ -60,6 +75,32 @@ jobs:
       - run: bun install --frozen-lockfile
       - name: PostGIS returns the same populations as the browser
         run: bun run test:parity
+
+  # reports only: a surviving mutant is changed code that no test checks; not a required check
+  mutation:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: oven-sh/setup-bun@v2
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: bun install --frozen-lockfile
+      - run: bunx playwright install --with-deps chromium
+      - name: Mutants in the changed code that the tests do not kill
+        run: |
+          {
+            echo '## Mutation testing of the changed code'
+            echo '```text'
+            bunx fallow mutation --base "origin/$BASE_REF" --time-budget 10m 2>&1
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+        env:
+          BASE_REF: ${{ github.base_ref }}
 
   deploy:
     needs: [check, bdd, parity]
